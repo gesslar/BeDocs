@@ -1,7 +1,12 @@
 {
   "name": "bedoc-website",
   "version": "0.0.0",
-  "private": true,
+  "description": "My website for BeDoc (https://github.com/gesslar/BeDoc)",
+  "author": "gesslar",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gesslar/bedoc.gesslar.io.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "astro dev",

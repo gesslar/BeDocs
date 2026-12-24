@@ -21,23 +21,33 @@ with fallback defaults, ensuring seamless integration with diverse workflows.
 
 The following configuration fields are supported by BeDoc:
 
-|    **Field**    | **Description**                                 | **Required** |         **Example**         |
-| :-------------: | :---------------------------------------------- | :----------: | :-------------------------: |
-|   `language`    | Specifies the language parser to use            |     Yes      |       `"javascript"`        |
-|    `format`     | Defines the output format                       |     Yes      |        `"markdown"`         |
-|     `input`     | Files or directories to include                 |     Yes      |      `["src/**/*.js"]`      |
-|    `exclude`    | Files or directories to exclude                 |      No      |   `["src/**/*.test.js"]`    |
-|    `output`     | Output directory for generated docs             |      No      |        `"docs/api"`         |
-|    `parser`     | Path to a JS module containing a parser action  |      No      | `"./engines/my-parser.js"`  |
-|    `formatter`    | Path to a JS module containing a formatter action |      No      | `"./engines/my-formatter.js"` |
-|    `config`     | Path to a JSON5/YAML configuration file         |      No      |   `"./bedoc.config.json"`   |
-|      `sub`      | Subconfiguration options from config file       |      No      |
-|     `mock`      | Enables mock mode for testing modules           |      No      |     `./test/bedoc-mock`     |
-|     `hooks`     | Path to a custom hooks module                   |      No      |       `"./hooks.js"`        |
-|     `debug`     | Enables debug mode                              |      No      |                             |
-|  `debugLevel`   | Sets the verbosity of debug logs (0-4)          |      No      |             `2`             |
-|  `hookTimeout`  | Maximum time (ms) for hooks to execute          |      No      |           `5000`            |
-| `maxConcurrent` | Maximum concurrent files to process             |      No      |            `500`            |
+|    **Field**    | **Description**                                   |    **Required**     |          **Example**          |
+| :-------------: | :------------------------------------------------ | :-----------------: | :---------------------------: |
+|     `input`     | Files to include (glob patterns)                  |         Yes         |       `["src/**/*.js"]`       |
+|   `language`    | The language to parse; BeDoc finds a parser for it |   or `parser`      |        `"javascript"`         |
+|    `parser`     | Path to a JS module containing a parser action    |    or `language`    |  `"./engines/my-parser.js"`   |
+|    `format`     | The format to emit; BeDoc finds a formatter for it |  or `formatter`    |         `"markdown"`          |
+|   `formatter`   | Path to a JS module containing a formatter action |     or `format`     | `"./engines/my-formatter.js"` |
+|    `exclude`    | Files to leave out (glob patterns)                |         No          |    `["src/**/*.test.js"]`     |
+|    `output`     | Output directory for generated docs               |         No          |         `"docs/api"`          |
+|    `config`     | Path to a JSON5/YAML configuration file           |         No          |    `"./bedoc.config.json"`    |
+|      `sub`      | Name of a subconfiguration in the config file     |         No          |           `"prod"`            |
+|     `mock`      | Enables mock mode for testing modules             |         No          |      `./test/bedoc-mock`      |
+|     `hooks`     | Path to a custom hooks module                     |         No          |        `"./hooks.js"`         |
+|     `debug`     | Enables debug mode                                |         No          |                               |
+|  `debugLevel`   | Sets the verbosity of debug logs (0-4)            |         No          |              `2`              |
+|  `hookTimeout`  | Maximum time (ms) for hooks to execute            |         No          |            `5000`             |
+| `maxConcurrent` | Maximum concurrent files to process               |         No          |             `500`             |
+
+Every run needs a parser and a formatter, and there are two ways to ask for
+each. `language` and `format` say **what** you need and leave BeDoc to find an
+action that matches. `parser` and `formatter` say **which** action, by naming
+its file. Neither way is the lesser one, and you can mix them: name a parser
+file and ask for a format, or the other way round.
+
+```bash
+bedoc --parser ./engines/my-parser.js --format markdown -i "src/**/*.js" -o docs
+```
 
 ### **Defaults**
 
@@ -78,6 +88,15 @@ comma-separated strings.
   </TabItem>
 </Tabs>
 
+Each option may be given once on the command line; repeating one
+(`--input a.js --input b.js`) is an error, so use the comma-separated form to
+pass several patterns.
+
+A comma inside braces or inside a character class is part of the pattern, not
+a separator, so both work as usual: `--input "src/{api,cli}/*.js,test/*.js"`
+is two patterns, and `--input "src/[a,b].js"` is one. Quote patterns on the
+command line so your shell hands them to BeDoc unexpanded.
+
 **JSON5**, **YAML**: These values are represented as arrays of strings. Such
 as in a custom configuration file, or `package.json`.
 
@@ -105,6 +124,30 @@ as in a custom configuration file, or `package.json`.
   </TabItem>
 </Tabs>
 
+Each array element is taken as one pattern exactly as written, so an array is
+also the way to name a path that itself contains a comma. A plain string in a
+configuration file is treated like the CLI form and may be comma-separated.
+
+`exclude` patterns apply to every `input` pattern: a file matched by any
+`exclude` pattern is left out, whichever `input` pattern found it.
+
+```bash
+bedoc --input "src/**/*.js" --exclude "src/**/*.test.js"
+```
+
+### Value types
+
+The CLI and environment variables can only carry text, so BeDoc converts each
+value to the type its field expects. `--maxConcurrent 4` and
+`BEDOC_MAXCONCURRENT=4` both give the number `4`; `BEDOC_DEBUG=true` gives the
+boolean `true`. The same applies to quoted values in a configuration file.
+
+A value that cannot be converted is an error, not a silent fallback:
+
+```text
+Option `maxConcurrent` must be of type Number, got `lots`
+```
+
 ### Exclusivity
 
 Some options are mutually exclusive. Specifying a configuration field that
@@ -115,25 +158,40 @@ conflicts with another will result in an error.
 | `language` | `parser`         |
 | `format`   | `formatter`        |
 
-`language` and `parser` serve the same goal, with the difference being that
-specifying a language will find a matching parser, whereas, specifying a
-parser will use that parser directly. The same is true of `format` and
-`formatter`.
+`language` and `parser` are two answers to the same question, so only one of
+them may be given: a `language` finds a matching parser, whereas a `parser` is
+used directly. The same is true of `format` and `formatter`. Across the two
+roles they combine freely, so `language` with `formatter`, or `parser` with
+`format`, is fine.
+
+The error applies within one source: both on the command line, or both in the
+same file. That holds even when a more specific source would override one of
+them, so a file that sets both has to be fixed. Across sources, the two options of a pair count as one setting, so
+the [more specific source](#configuration-hierarchy) wins as usual and BeDoc
+tells you which one it used. With `language` set in `package.json`:
+
+```bash
+bedoc --parser ./my-parser.js -i "src/**/*.c"
+# [BeDoc] `parser` from the command line overrides `language` from package.json
+```
 
 :::note[Mock configuration]
 
-While not exclusive, the [`mock`](#mock-mode) option will simply ignore all
-of `language`, `parser`, `format`, and `formatter` when present.
+The [`mock`](#mock-mode) option does not replace any of these. It only swaps
+installed modules for the ones in the mock directory, so `language`, `parser`,
+`format` and `formatter` are still how you choose.
 
 :::
 
 ### Discovery
 
-BeDoc will automatically discover and load parsers and formatters based on the
-configuration provided. This allows for seamless integration of custom modules.
+When you ask by `language` or `format`, BeDoc discovers and loads a matching
+parser or formatter for you. This allows for seamless integration of installed
+modules.
 
-Discovery will search in the global `node_modules` directory, as well as the
-local project directory. When using the `language` and `format` options, BeDoc will attempt to match parser and formatter actions in these locations.
+Discovery searches the global `node_modules` directory, as well as the local
+project directory, for parser and formatter actions that match the `language`
+and `format` you asked for.
 
 Read more about [Discovery](/start/discovery/).
 
@@ -147,44 +205,48 @@ directory and BeDoc will "discover" the mock modules there.
 This mode entirely side-steps the discovery process, so no other modules will
 be loaded. This is useful for rapid iteration and testing of custom modules.
 
+Mock mode changes only **where** BeDoc looks, and is meant for development.
+Everything else works as it does without it: `language` and `format` choose
+among the actions in the mock directory, a `parser` or `formatter` file you
+name is still used, and you still have to say what you want.
+
+```bash
+bedoc --mock ./test/bedoc-mock -l lpc -f markdown -i "src/**/*.c" -o docs
+```
+
+A mock directory that does not exist is an error.
+
 ## Configuration Hierarchy
 
 BeDoc offers a cascading configuration system that prioritises the resolution
-of configuration options.
+of configuration options. Sources are applied from the softest to the most
+specific, and each one overrides those before it:
 
-1. **CLI** - Options typed at the CLI will be rendered first, but are also the
-   first to be overriden by additional configurations that follow, if present.
+**`package.json`** → **configuration file** → **environment variables** → **CLI**
 
-   ```bash
-   bedoc -l javascript -f markdown -i "src/**/*.js" -o docs
-   ```
+1. **`package.json` Entries** - In your project's package.json file, you may
+   include a `bedoc` object that contains configuration elements. This is the
+   softest source: the project-wide baseline that everything else can
+   override. A `package.json` is optional; BeDoc runs without one.
 
-2. **Environment variables** - Options provided via environment variables
-   should be expressed in all capital letters, prefixed by `BEDOC_`.
+  ```json
+  {
+    "name": "my-project",
+    "version": "1.0.0",
+    "bedoc": {
+      "language": "python",
+      "format": "html",
+      "input": ["src/**/*.py"],
+      "output": "docs/html",
+      "hookTimeout": 5000
+    }
+  }
+  ```
 
-    <Tabs>
-      <TabItem label="Bash">
-      ```bash
-      export BEDOC_LANGUAGE=javascript
-      export BEDOC_FORMAT=markdown
-      export BEDOC_INPUT=src/**/*.js # Use quotes if path has spaces
-      export BEDOC_OUTPUT=docs
-      export BEDOC_HOOKTIMEOUT=5000
-      ```
-      </TabItem>
-      <TabItem label="Powershell">
-      ```powershell
-      set BEDOC_LANGUAGE=javascript
-      set BEDOC_FORMAT=markdown
-      set BEDOC_INPUT=src/**/*.js
-      set BEDOC_OUTPUT=docs
-      set BEDOC_HOOKTIMEOUT=5000
-      ```
-      </TabItem>
-    </Tabs>
-
-3. **JSON5/YAML Configuration File** - Configuration file options may be
-   expressed in either JSON5 or YAML.
+2. **JSON5/YAML Configuration File** - Configuration file options may be
+   expressed in either JSON5 or YAML. They override `package.json`. A selected
+   [subconfiguration](#subconfigurations) belongs to this layer and overrides
+   the rest of its file.
 
   :::note[On the topic of JSON 👴🏻]
 
@@ -223,24 +285,59 @@ of configuration options.
     </TabItem>
   </Tabs>
 
-4. **`package.json` Entries** - In your project's package.json file, you may
-   also include a `bedoc` object that contains configuration elements.
+3. **Environment variables** - Options provided via environment variables
+   should be expressed in all capital letters, prefixed by `BEDOC_`. They
+   override the configuration file and `package.json`, which makes them a good
+   fit for per-machine or CI/CD settings.
 
-  ```json
-  {
-    "name": "my-project",
-    "version": "1.0.0",
-    "bedoc": {
-      "language": "python",
-      "format": "html",
-      "input": ["src/**/*.py"],
-      "output": "docs/html",
-      "hookTimeout": 5000
-    }
+    <Tabs>
+      <TabItem label="Bash">
+      ```bash
+      export BEDOC_LANGUAGE=javascript
+      export BEDOC_FORMAT=markdown
+      export BEDOC_INPUT=src/**/*.js # Use quotes if path has spaces
+      export BEDOC_OUTPUT=docs
+      export BEDOC_HOOKTIMEOUT=5000
+      ```
+      </TabItem>
+      <TabItem label="Powershell">
+      ```powershell
+      set BEDOC_LANGUAGE=javascript
+      set BEDOC_FORMAT=markdown
+      set BEDOC_INPUT=src/**/*.js
+      set BEDOC_OUTPUT=docs
+      set BEDOC_HOOKTIMEOUT=5000
+      ```
+      </TabItem>
+    </Tabs>
+
+4. **CLI** - Options typed at the CLI are the most specific: they apply to
+   this one run and override every other source.
+
+   ```bash
+   bedoc -l javascript -f markdown -i "src/**/*.js" -o docs
+   ```
+
+Any [defaults](#defaults) fill in whatever no source has set.
+
+### Choosing the configuration file
+
+The `config` field itself may come from any source, and follows the same
+order: `--config` wins, then `BEDOC_CONFIG`, then `config` in the `bedoc`
+section of `package.json`. Only the chosen file is read.
+
+```json
+{
+  "bedoc": {
+    "config": "./bedoc.config.json5"
   }
-  ```
+}
+```
 
-5. Any [defaults](#defaults) not specifically expressed will be added last.
+```bash
+# Uses another file for this run, without touching package.json
+bedoc --config ./one-off.json5
+```
 
 ## Advanced Use Cases
 
@@ -256,8 +353,8 @@ options are resolved and merged in the order of precedence based on the
 
 ### Dynamic Configurations
 
-Configuration fields like `input` and `output` support glob patterns, enabling
-dynamic inclusion or exclusion of files.
+The `input` and `exclude` fields support glob patterns, enabling dynamic
+inclusion and exclusion of files.
 
 ### Subconfigurations
 
@@ -270,6 +367,39 @@ on different conditions or environments.
 Everything at the root level of a configuration file is applied first, and
 any specified sub-configuration will override or add to the values provided
 by the configuration file as a whole.
+
+Select a subconfiguration by name. Like any other field, the name may come
+from any source, with the most specific winning:
+
+<Tabs>
+  <TabItem label="CLI">
+  ```bash
+  bedoc --config bedoc.config.json5 --sub prod
+  ```
+  </TabItem>
+  <TabItem label="Environment">
+  ```bash
+  export BEDOC_SUB=prod
+  ```
+  </TabItem>
+  <TabItem label="package.json">
+  ```json
+  {
+    "bedoc": {
+      "config": "./bedoc.config.json5",
+      "sub": "prod"
+    }
+  }
+  ```
+  </TabItem>
+</Tabs>
+
+Naming a subconfiguration that the file does not define is an error. With no
+name given, only the root-level values are used.
+
+A subconfiguration is part of its configuration file, so its values sit at the
+file's place in the [hierarchy](#configuration-hierarchy): they override
+`package.json`, and are overridden by environment variables and CLI options.
 
 <Tabs>
   <TabItem label="JSON5">

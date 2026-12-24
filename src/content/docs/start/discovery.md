@@ -4,9 +4,24 @@ title: Discovery
 
 ## Discovery in BeDoc
 
-Discovery in BeDoc is the process of locating the right actions to handle your request. Instead of requiring you to manually specify a parser or formatter, BeDoc allows you to define **what** you need in terms of language and format, and it will take care of **how** that need is fulfilled.
+Discovery in BeDoc is the process of locating the right actions to handle your
+request. You can be general or specific:
 
-However, if you prefer to be explicit, you can still specify a particular parser or formatter—Discovery won't stand in your way.
+1. **"Any parser for this language."** Give a `language` (or a `format`) and
+   BeDoc finds an installed action that matches. You define **what** you need,
+   and BeDoc takes care of **how** that need is fulfilled.
+2. **"This parser."** Give a `parser` (or a `formatter`) file and BeDoc uses
+   exactly that one.
+
+On top of either, a `mock` directory changes **where** BeDoc looks. It stands
+in for the global and local `node_modules`, so only the actions in that
+directory can be found. It is meant for development, and everything else works
+as it does without it: you still choose by `language`/`format` or by naming a
+file.
+
+The two roles are chosen independently, so you can mix: name a parser file and
+ask for a format, or the other way round. Within one role you pick one way:
+`language` and `parser` cannot be combined, nor can `format` and `formatter`.
 
 ## How It Works
 During the Discovery process, BeDoc will:
@@ -19,6 +34,11 @@ During the Discovery process, BeDoc will:
 2. **search for applicable actions** within:
    - the global NPM `node_modules`
    - the local project's **`node_modules`**
+   - the package you are running in, if its `package.json` lists
+     [`bedoc.actions`](/guides/modules/#declaring-your-actions)
+   A file listed in `bedoc.actions` that does not exist is skipped, with a
+   warning naming the package and the file. It can never be the action BeDoc
+   selects, so it does not stop the run.
 3. **validate all findings**, ensuring that each:
    - contains proper [`meta`](/guides/actions/#actions) information
    - defines a valid [`action`](/guides/actions/#actions) object
