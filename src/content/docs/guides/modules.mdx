@@ -69,3 +69,29 @@ validates each action's [`meta`](/guides/actions/) and
 Read more in the [Discovery](/start/discovery/) guide. For local iteration you
 can skip packaging entirely and point BeDoc straight at a file with `--parser` /
 `--formatter`, or at a directory of mocks with `--mock`.
+
+## Trying your module while you build it
+
+You do not need to install or publish a module to see it working. The
+simplest check is to point BeDoc at the action files themselves:
+
+```bash
+cd bedoc-mylang
+bedoc --parser ./bedoc-mylang-parser.js --formatter ./bedoc-markdown-formatter.js \
+  --input "samples/*.ml" --output out
+```
+
+To check that the module is **discoverable** the way it will be once
+installed, run `bedoc` from inside its folder and ask by language and format.
+The actions its `package.json` lists under `bedoc.actions` are discovered
+alongside anything installed:
+
+```bash
+bedoc --language mylang --format markdown --input "samples/*.ml" --output out
+```
+
+A module that ships only a parser pairs with whichever installed formatter
+matches `--format`, and the other way round. Options in the same `bedoc`
+section apply as usual, so a module can carry its own sample run. A file listed
+in `bedoc.actions` that does not exist is skipped with a warning, so watch for
+one if your action is not being found.
