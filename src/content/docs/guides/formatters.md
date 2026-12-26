@@ -13,8 +13,8 @@ default-exports a class with a `static meta` block and a `setup` pipeline.
 
 A BeDoc formatter has three parts:
 
-1. **Meta** — declares the output format, file extension, and contract.
-   (_required_)
+1. **Meta** — declares the output format, the file extension (optional, `txt`
+   when left out), and contract. (_required_)
 2. **Contract** — an external [Terms](/guides/contracts/) file describing the
    object the formatter **accepts**. (_required_)
 3. **Pipeline** — the steps that render that object into text. (_required_)
@@ -68,7 +68,14 @@ export default class MarkdownFormatter {
 The `"Format functions"` step fans out over each function (via
 `ACTIVITY.SPLIT`), the sub-pipeline renders each one, the rejoiner gathers the
 results, and `"Finalize"` joins them into the single string BeDoc writes to disk
-(using `meta.extension` for the filename).
+(using `meta.extension` for the filename) or, with
+[`--stdout`](/start/configuration/#standard-input-and-output), to standard
+output.
+
+With `--stdout` over several files, the strings are written one directly after
+another with nothing added between them. If your format should read well when
+documents are joined that way, end the string the way one document should end,
+for example with a trailing newline.
 
 :::tip
 The pipeline API (`ActionBuilder`, `ACTIVITY.SPLIT`, `.done()`) comes from
@@ -137,10 +144,18 @@ Real formatters (Markdown and Wikitext) live in the BeDoc repository under
 
 ## Testing your formatter
 
-**Mock mode** — point BeDoc at a directory of mock actions:
+**Mock mode** — point BeDoc at a directory of mock actions. The files are
+found by name, so call yours `bedoc-<format>-formatter.js`:
 
 ```bash
 bedoc --mock ./mock_dir -l javascript -f myformat -i "test/*.js" -o test/docs
+```
+
+**As a filter** — render one source straight to your terminal, with nothing
+written to disk:
+
+```bash
+bedoc --formatter ./my-formatter.js -l javascript --stdin --stdout < test/one.js
 ```
 
 **Direct file** — use your formatter file without packaging it:

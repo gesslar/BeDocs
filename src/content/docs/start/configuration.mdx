@@ -21,23 +21,30 @@ with fallback defaults, ensuring seamless integration with diverse workflows.
 
 The following configuration fields are supported by BeDoc:
 
-|    **Field**    | **Description**                                   |    **Required**     |          **Example**          |
-| :-------------: | :------------------------------------------------ | :-----------------: | :---------------------------: |
-|     `input`     | Files to include (glob patterns)                  |         Yes         |       `["src/**/*.js"]`       |
-|   `language`    | The language to parse; BeDoc finds a parser for it |   or `parser`      |        `"javascript"`         |
-|    `parser`     | Path to a JS module containing a parser action    |    or `language`    |  `"./engines/my-parser.js"`   |
-|    `format`     | The format to emit; BeDoc finds a formatter for it |  or `formatter`    |         `"markdown"`          |
-|   `formatter`   | Path to a JS module containing a formatter action |     or `format`     | `"./engines/my-formatter.js"` |
-|    `exclude`    | Files to leave out (glob patterns)                |         No          |    `["src/**/*.test.js"]`     |
-|    `output`     | Output directory for generated docs               |         No          |         `"docs/api"`          |
-|    `config`     | Path to a JSON5/YAML configuration file           |         No          |    `"./bedoc.config.json"`    |
-|      `sub`      | Name of a subconfiguration in the config file     |         No          |           `"prod"`            |
-|     `mock`      | Enables mock mode for testing modules             |         No          |      `./test/bedoc-mock`      |
-|     `hooks`     | Path to a custom hooks module                     |         No          |        `"./hooks.js"`         |
-|     `debug`     | Enables debug mode                                |         No          |                               |
-|  `debugLevel`   | Sets the verbosity of debug logs (0-4)            |         No          |              `2`              |
-|  `hookTimeout`  | Maximum time (ms) for hooks to execute            |         No          |            `5000`             |
-| `maxConcurrent` | Maximum concurrent files to process               |         No          |             `500`             |
+| **Field**       | **CLI**                 | **Description**                                                        | **Required**   | **Example**                   |
+| --------------- | ----------------------- | ---------------------------------------------------------------------- | -------------- | ----------------------------- |
+| `input`         | `-i`, `--input`         | Files to include (glob patterns)                                       | or `stdin`     | `["src/**/*.js"]`             |
+| `stdin`         | `-I`, `--stdin`         | Read one source document from standard input                           | or `input`     | `true`                        |
+| `exclude`       | `-x`, `--exclude`       | Files to leave out (glob patterns)                                     | No             | `["src/**/*.test.js"]`        |
+| `language`      | `-l`, `--language`      | The language to parse; BeDoc finds a parser for it                     | or `parser`    | `"javascript"`                |
+| `parser`        | `-p`, `--parser`        | Path to a JS module containing a parser action                         | or `language`  | `"./engines/my-parser.js"`    |
+| `format`        | `-f`, `--format`        | The format to emit; BeDoc finds a formatter for it                     | or `formatter` | `"markdown"`                  |
+| `formatter`     | `-P`, `--formatter`     | Path to a JS module containing a formatter action                      | or `format`    | `"./engines/my-formatter.js"` |
+| `output`        | `-o`, `--output`        | Output directory for generated docs, or the output file with `stdin`   | No             | `"docs/api"`                  |
+| `stdout`        | `-O`, `--stdout`        | Write the result to standard output, and nothing else                  | No             | `true`                        |
+| `hooks`         | `-k`, `--hooks`         | Path to a custom hooks module                                          | No             | `"./hooks.js"`                |
+| `hookTimeout`   | `-T`, `--hookTimeout`   | Maximum time (ms) for hooks to execute                                 | No             | `5000`                        |
+| `maxConcurrent` | `-C`, `--maxConcurrent` | Maximum number of files to process at once                             | No             | `50`                          |
+| `config`        | `-c`, `--config`        | Path to a JSON5/YAML configuration file                                | No             | `"./bedoc.config.json5"`      |
+| `sub`           | `-s`, `--sub`           | Name of a subconfiguration in the config file                          | No             | `"prod"`                      |
+| `mock`          | `-m`, `--mock`          | Directory of mock actions, used in place of installed ones             | No             | `"./test/bedoc-mock"`         |
+| `terse`         | `-t`, `--terse`         | Hide the per-stage progress lines, leaving each file's input and output lines | No      | `true`                        |
+| `debug`         | `-d`, `--debug`         | Enables debug mode                                                     | No             | `true`                        |
+| `debugLevel`    | `-D`, `--debugLevel`    | Sets the verbosity of debug logs (0-4)                                 | No             | `2`                           |
+
+The command line also has `-v`, `--version` and `-h`, `--help`. A switch such
+as `--terse`, `--debug`, `--stdin` or `--stdout` is turned on by naming it; it
+needs no value.
 
 Every run needs a parser and a formatter, and there are two ways to ask for
 each. `language` and `format` say **what** you need and leave BeDoc to find an
@@ -54,11 +61,17 @@ bedoc --parser ./engines/my-parser.js --format markdown -i "src/**/*.js" -o docs
    If no explicit configuration is provided for these fields, BeDoc will use
    the following defaults:
 
-   | **Field**     | **Default** |
-   | ------------- | ----------- |
-   | `debug`       | `false`     |
-   | `debugLevel`  | `0`         |
-   | `hookTimeout` | `5000`      |
+   | **Field**       | **Default** |
+   | --------------- | ----------- |
+   | `maxConcurrent` | `10`        |
+   | `hookTimeout`   | `5000`      |
+   | `debug`         | `false`     |
+   | `debugLevel`    | `0`         |
+   | `terse`         | `false`     |
+   | `stdin`         | `false`     |
+   | `stdout`        | `false`     |
+
+   Every other field has no default: it is simply not set.
 
 ### File matching
 
@@ -82,8 +95,8 @@ comma-separated strings.
   </TabItem>
   <TabItem label="Powershell">
   ```powershell
-  set BEDOC_INPUT=src/**/*.js,src/**/*.ts
-  set BEDOC_EXCLUDE=src/**/*.test.js
+  $env:BEDOC_INPUT = "src/**/*.js,src/**/*.ts"
+  $env:BEDOC_EXCLUDE = "src/**/*.test.js"
   ```
   </TabItem>
 </Tabs>
@@ -135,6 +148,125 @@ configuration file is treated like the CLI form and may be comma-separated.
 bedoc --input "src/**/*.js" --exclude "src/**/*.test.js"
 ```
 
+### Paths
+
+A relative path is resolved from the directory BeDoc is run in. That holds for
+every source, so a path written in a configuration file is **not** relative to
+that file.
+
+| **Field**             | **If the path does not exist**                         |
+| --------------------- | ------------------------------------------------------ |
+| `input`               | A pattern may match nothing; a run that ends up with no files at all is an error |
+| `output`              | The directory is created                               |
+| `parser`, `formatter` | Error                                                  |
+| `config`              | Error                                                  |
+| `mock`                | Error                                                  |
+| `hooks`               | A warning; the run carries on without hooks            |
+
+### Output files
+
+Each source file becomes one output file, written directly into the `output`
+directory. Its name is the source file's name with the formatter's
+[`extension`](/guides/actions/#static-meta) in place of its own, so
+`src/efuns/arrays.c` rendered by a Markdown formatter is `docs/arrays.md`.
+
+The output directory is flat: the folders a source file sat in are not
+recreated, so two sources with the same name in different folders write the
+same output file.
+
+With neither `output` nor [`stdout`](#standard-input-and-output), BeDoc runs
+the whole pipeline and writes nothing, and each file is reported with a
+`No output content` warning.
+
+### Standard input and output
+
+BeDoc can read its source from standard input and write its result to standard
+output, so it fits in a pipeline, an editor command, or a hook that handles one
+document at a time.
+
+```bash
+bedoc -l lpc -f markdown --stdin --stdout < src/thing.c > docs/thing.md
+```
+
+Both are switches that take no value, and they are independent of each other.
+
+|                 | **`--output`**                    | **`--stdout`**                  |
+| --------------- | --------------------------------- | ------------------------------- |
+| **`--input`**   | one file per source, in a directory | every result, to standard output |
+| **`--stdin`**   | one result, in the file you name  | a filter                        |
+
+#### `stdin`
+
+`--stdin` (`-I`) reads standard input to its end and treats it as **one**
+source document. It takes the place of `input`, so a run needs one or the
+other.
+
+Standard input has no file name to build an output name from, so with
+`--stdin` the `output` field names the **file** to write, not a directory.
+BeDoc creates the file's directory if it is missing.
+
+```bash
+bedoc -l lpc -f markdown --stdin -o docs/thing.md < src/thing.c
+```
+
+An `output` that is an existing directory is an error with `--stdin`:
+
+```text
+Option `output` names a file when `stdin` is set, but `docs` is a directory
+```
+
+#### `stdout`
+
+`--stdout` (`-O`) writes the result to standard output and writes **nothing
+else** there: no progress display and no debug logging. Warnings and errors go
+to standard error. It takes the place of `output`.
+
+With several sources, every result is written, in the order the files were
+given, one directly after another. BeDoc adds nothing between them; how a
+document ends is up to the formatter.
+
+```bash
+bedoc -l lpc -f markdown -i "src/**/*.c" --stdout > everything.md
+```
+
+The result is all or nothing. If any file fails, or no parser and formatter
+can be found, BeDoc exits with status `1`, reports on standard error, and
+leaves standard output empty, so a failed run never looks like a short
+document.
+
+#### In a project
+
+Because the pairs are exclusive, a project can keep its usual settings and
+still be called for one document. With this in `package.json`:
+
+```json
+{
+  "bedoc": {
+    "language": "lpc",
+    "format": "markdown",
+    "input": ["src/**/*.c"],
+    "output": "docs"
+  }
+}
+```
+
+`bedoc` documents the whole project, and an editor or a hook can run the same
+language, format and hooks over a single buffer:
+
+```bash
+bedoc --stdin --stdout < src/thing.c
+```
+
+To put that one result in a file instead, give `--output` the file. The
+project's `output` is a directory, so `--stdin` on its own is the error above.
+
+```bash
+bedoc --stdin -o docs/thing.md < src/thing.c
+```
+
+The switches can be set from any source, like every other field: `stdin: true`
+in a configuration file, or `BEDOC_STDOUT=true` in the environment.
+
 ### Value types
 
 The CLI and environment variables can only carry text, so BeDoc converts each
@@ -156,13 +288,19 @@ conflicts with another will result in an error.
 | **Field**  | **Exclusive of** |
 | ---------- | ---------------- |
 | `language` | `parser`         |
-| `format`   | `formatter`        |
+| `format`   | `formatter`      |
+| `input`    | `stdin`          |
+| `output`   | `stdout`         |
 
 `language` and `parser` are two answers to the same question, so only one of
 them may be given: a `language` finds a matching parser, whereas a `parser` is
 used directly. The same is true of `format` and `formatter`. Across the two
 roles they combine freely, so `language` with `formatter`, or `parser` with
 `format`, is fine.
+
+`input` and `stdin` are the two places a source can come from, and `output` and
+`stdout` are the two places a result can go. See
+[Standard input and output](#standard-input-and-output).
 
 The error applies within one source: both on the command line, or both in the
 same file. That holds even when a more specific source would override one of
@@ -172,8 +310,13 @@ tells you which one it used. With `language` set in `package.json`:
 
 ```bash
 bedoc --parser ./my-parser.js -i "src/**/*.c"
-# [BeDoc] `parser` from the command line overrides `language` from package.json
+# ! `parser` from the command line overrides `language` from package.json
 ```
+
+`stdin` and `stdout` take over without the message. Switching a project's
+usual run to the standard streams for one call is what they are for, so
+`--stdin` over a configured `input`, or `--stdout` over a configured `output`,
+is not worth a line. The other direction is reported as usual.
 
 :::note[Mock configuration]
 
@@ -204,6 +347,18 @@ directory and BeDoc will "discover" the mock modules there.
 
 This mode entirely side-steps the discovery process, so no other modules will
 be loaded. This is useful for rapid iteration and testing of custom modules.
+
+BeDoc finds mock actions by file name. They sit directly in the mock
+directory, named `bedoc-<language>-parser.js` and
+`bedoc-<format>-formatter.js`; anything else there is not loaded as an action.
+
+```text
+test/bedoc-mock/
+├── bedoc-lpc-parser.js
+├── bedoc-lpc-parser.yaml
+├── bedoc-markdown-formatter.js
+└── bedoc-markdown-formatter.yaml
+```
 
 Mock mode changes only **where** BeDoc looks, and is meant for development.
 Everything else works as it does without it: `language` and `format` choose
@@ -280,13 +435,15 @@ specific, and each one overrides those before it:
       - src/**/*.test.js
     output: docs/api
     debug: true
-    hooktTimeout: 5000
+    hookTimeout: 5000
     ```
     </TabItem>
   </Tabs>
 
 3. **Environment variables** - Options provided via environment variables
-   should be expressed in all capital letters, prefixed by `BEDOC_`. They
+   should be expressed in all capital letters, prefixed by `BEDOC_`. Every
+   field has one: `maxConcurrent` is `BEDOC_MAXCONCURRENT`, `stdin` is
+   `BEDOC_STDIN`. A variable that is set but empty counts as not set. They
    override the configuration file and `package.json`, which makes them a good
    fit for per-machine or CI/CD settings.
 
@@ -302,11 +459,11 @@ specific, and each one overrides those before it:
       </TabItem>
       <TabItem label="Powershell">
       ```powershell
-      set BEDOC_LANGUAGE=javascript
-      set BEDOC_FORMAT=markdown
-      set BEDOC_INPUT=src/**/*.js
-      set BEDOC_OUTPUT=docs
-      set BEDOC_HOOKTIMEOUT=5000
+      $env:BEDOC_LANGUAGE = "javascript"
+      $env:BEDOC_FORMAT = "markdown"
+      $env:BEDOC_INPUT = "src/**/*.js"
+      $env:BEDOC_OUTPUT = "docs"
+      $env:BEDOC_HOOKTIMEOUT = "5000"
       ```
       </TabItem>
     </Tabs>
@@ -395,7 +552,8 @@ from any source, with the most specific winning:
 </Tabs>
 
 Naming a subconfiguration that the file does not define is an error. With no
-name given, only the root-level values are used.
+name given, only the root-level values are used. A name given with no
+configuration file has nothing to select from and is ignored.
 
 A subconfiguration is part of its configuration file, so its values sit at the
 file's place in the [hierarchy](#configuration-hierarchy): they override
@@ -478,7 +636,10 @@ file's place in the [hierarchy](#configuration-hierarchy): they override
 
 Enable debug mode to inspect how configurations are resolved and applied, as
 well as to get detailed logs. Debug mode offers varied verbosity and can be
-set using the `--debug` and `--debugLevel` options.
+set using the `--debug` and `--debugLevel` options. It takes both: `--debug`
+turns logging on, and a `debugLevel` above its default of `0` says how much.
+Debug logging is off under [`--stdout`](#standard-input-and-output), which
+keeps standard output for the result.
 
 ```bash
 bedoc -d -D 4

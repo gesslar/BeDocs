@@ -61,7 +61,7 @@ npx @gesslar/bedoc --version
 
 ```bash
 # Example: Generate Markdown docs for JavaScript files
-bedoc -l javascript -f markdown -i src/**/*.js -o docs
+bedoc -l javascript -f markdown -i "src/**/*.js" -o docs
 ```
 
 ### 3. Use a Config File
@@ -82,6 +82,17 @@ Run with:
 ```bash
 bedoc -c bedoc.config.json
 ```
+
+### 4. Or Pipe It
+
+BeDoc reads standard input and writes standard output when you ask it to, so
+it works as a filter for one document at a time:
+
+```bash
+bedoc -l javascript -f markdown --stdin --stdout < src/thing.js > thing.md
+```
+
+See [Standard input and output](/start/configuration/#standard-input-and-output).
 
 ---
 
@@ -161,9 +172,12 @@ entries.
 
 ## Explore More
 
+- **[Configuration](/start/configuration/)**: Every option, and every place it can be set.
+- **[Running BeDoc](/start/running/)**: What it prints, and how it exits.
 - **[Parsers](/guides/parsers/)**: Create custom parsers for your language or framework.
 - **[Formatters](/guides/formatters/)**: Build formatters for your preferred output format.
 - **[Hooks](/guides/hooks/)**: Modify and enhance the documentation pipeline.
+- **[From Your Own Code](/guides/library/)**: Run BeDoc from a script or a tool.
 
 ---
 

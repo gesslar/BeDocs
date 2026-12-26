@@ -25,6 +25,7 @@ export default defineConfig({
           items: [
             { label: 'Installation', slug: 'start/installation' },
             { label: 'Configuration', slug: 'start/configuration' },
+            { label: 'Running BeDoc', slug: 'start/running' },
             { label: 'Discovery', slug: 'start/discovery' },
           ],
         },
@@ -36,6 +37,8 @@ export default defineConfig({
             { label: 'Formatters', slug: 'guides/formatters' },
             { label: 'Contracts', slug: 'guides/contracts' },
             { label: 'Hooks', slug: 'guides/hooks' },
+            { label: 'Modules', slug: 'guides/modules' },
+            { label: 'From Your Own Code', slug: 'guides/library' },
           ],
         },
         {
