@@ -134,10 +134,18 @@ Real parsers (LPC and Lua) live in the BeDoc repository under
 
 ## Testing your parser
 
-**Mock mode** — point BeDoc at a directory of mock actions:
+**Mock mode** — point BeDoc at a directory of mock actions. The files are
+found by name, so call yours `bedoc-<language>-parser.js`:
 
 ```bash
 bedoc --mock ./mock_dir -l mylang -f markdown -i "test/*.ml" -o test/docs
+```
+
+**As a filter** — run one source through your parser and read the result in
+your terminal, with nothing written to disk:
+
+```bash
+bedoc --parser ./my-parser.js --format markdown --stdin --stdout < test/one.ml
 ```
 
 **Direct file** — use your parser file without packaging it:

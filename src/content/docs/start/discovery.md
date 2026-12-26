@@ -17,7 +17,9 @@ On top of either, a `mock` directory changes **where** BeDoc looks. It stands
 in for the global and local `node_modules`, so only the actions in that
 directory can be found. It is meant for development, and everything else works
 as it does without it: you still choose by `language`/`format` or by naming a
-file.
+file. Mock actions are found by file name: `bedoc-<language>-parser.js` and
+`bedoc-<format>-formatter.js`, directly in the
+[mock directory](/start/configuration/#mock-mode).
 
 The two roles are chosen independently, so you can mix: name a parser file and
 ask for a format, or the other way round. Within one role you pick one way:
@@ -40,8 +42,8 @@ During the Discovery process, BeDoc will:
    warning naming the package and the file. It can never be the action BeDoc
    selects, so it does not stop the run.
 3. **validate all findings**, ensuring that each:
-   - contains proper [`meta`](/guides/actions/#actions) information
-   - defines a valid [`action`](/guides/actions/#actions) object
+   - contains proper [`meta`](/guides/actions/#static-meta) information
+   - defines a valid [`action`](/guides/actions/#anatomy-of-an-action) object
    - adheres to [`contract`](/guides/contracts/) terms
 
 :::caution[Configure Decisively]
@@ -51,6 +53,11 @@ Once BeDoc has compiled all viable options, it attempts to pair a parser with a 
 - if it finds more than one pairing, it errors.
 - if it finds no valid pairings, it errors.
 - BeDoc does not handle ambiguity well. Handle with care.
+
+One case is not an error: when nothing installed matches the `language` or
+`format` you asked for at all, BeDoc says
+`No matching actions specified or discovered.` and stops. See
+[Exit status](/start/running/#exit-status).
 
 :::
 

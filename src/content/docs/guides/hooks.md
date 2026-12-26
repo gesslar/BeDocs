@@ -108,23 +108,34 @@ Point BeDoc at it with `--hooks`:
 bedoc -l lpc -f wikitext -i "src/**/*.c" -o docs --hooks ./my-hooks.js
 ```
 
+Each source file gets its own `new Parse()` and `new Format()`, so anything
+you keep on `this` lasts for one file and does not carry over to the next.
+
+A hooks file that does not exist, or that exports neither class, is a warning
+and not an error: the run carries on without hooks.
+
 ## Lifecycle hooks
 
-Beyond per-step hooks, a hook class may define `setup` and `cleanup`, which run
-once at the start and end of a run:
+Beyond per-step hooks, a hook class may define `setup` and `cleanup`. They
+run around an action's `ACTIVITY.SPLIT` step: `setup` just before its items
+are processed, and `cleanup` just after.
 
 ```js
 export class Format {
   setup = async items => {
-    // `items` is the array of things to be processed (e.g. the functions).
-    // Use it for one-time preparation.
+    // `items` is the array about to be processed (e.g. this file's
+    // functions). Use it to prepare for them.
   }
 
   cleanup = async items => {
-    // One-time teardown after all items are processed.
+    // Teardown after those items are processed.
   }
 }
 ```
+
+That happens once for **each source file**, not once for the whole run: over
+ten files, `setup` runs ten times, each time with that file's items. An action
+with no `ACTIVITY.SPLIT` step never calls them.
 
 :::note[No injected logger]
 Hooks are **not** given a logger. `this.log` and `ctx.log` are `undefined`.

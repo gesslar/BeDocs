@@ -71,7 +71,7 @@ static meta = Object.freeze({
 static meta = Object.freeze({
   kind: "formatter",                  // required
   format: "markdown",                 // required — the format this emits
-  extension: "md",                    // required — output file extension
+  extension: "md",                    // optional — output file extension
   terms: "ref://./my-formatter.yaml", // required — path to the contract
 })
 ```
@@ -83,7 +83,7 @@ static meta = Object.freeze({
 | `kind`      | both       | `"parser"` or `"formatter"`. |
 | `input`     | parser     | The language identifier matched against `--language`. |
 | `format`    | formatter  | The output format matched against `--format`. |
-| `extension` | formatter  | Extension used for written output files (e.g. `md`). |
+| `extension` | formatter  | Extension used for written output files (e.g. `md`). Optional; `txt` when left out. |
 | `terms`     | both       | A `ref://` path to the action's [contract](/guides/contracts/) YAML/JSON file, resolved relative to the action file. |
 
 ## The pipeline
@@ -105,8 +105,9 @@ setup = builder => builder
 - **`.do(name, fn)`** adds a step. Each step receives the current context
   (`ctx`) and returns the context for the next step.
 - **[`.do(name, ACTIVITY.SPLIT, …)`](https://actioneer.gesslar.io/guides/split/)**
-  fans the context out into items, runs a sub-pipeline over each (in parallel,
-  up to `--maxConcurrent`), then rejoins the results.
+  fans the context out into items, runs a sub-pipeline over each (in
+  parallel), then rejoins the results. `--maxConcurrent` is a different limit:
+  it bounds how many **files** are in the pipeline at once.
 - **[`.done(fn)`](https://actioneer.gesslar.io/guides/done/)** registers the
   final step that produces the action's result.
 
@@ -126,9 +127,12 @@ camelCase of the step name).
 
 ### What a parser produces / a formatter consumes
 
-A parser's pipeline ends by producing the structured object promised by its
-contract — typically `{ functions: [ … ] }`. That object is handed to the
-matched formatter, whose pipeline renders it to a string. The shape of that
+A parser's first step receives the source text as its context, whether it
+came from a file or from
+[standard input](/start/configuration/#standard-input-and-output); an action
+is never told which. Its pipeline ends by producing the structured object
+promised by its contract — typically `{ functions: [ … ] }`. That object is
+handed to the matched formatter, whose pipeline renders it to a string. The shape of that
 object is governed by the [contract](/guides/contracts/) the two actions
 negotiate.
 
